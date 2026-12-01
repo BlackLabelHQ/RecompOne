@@ -270,7 +270,7 @@ public sealed class MemoryEditorPanel : IPanel
             _editFocusPending = false;
         }
 
-        var commit = ImGui.InputText("##edit", ref _editBuf, 2,
+        var commit = ImGui.InputText("##edit", ref _editBuf, 3,
             ImGuiInputTextFlags.CharsHexadecimal | ImGuiInputTextFlags.CharsUppercase |
             ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.AutoSelectAll |
             ImGuiInputTextFlags.NoHorizontalScroll);
