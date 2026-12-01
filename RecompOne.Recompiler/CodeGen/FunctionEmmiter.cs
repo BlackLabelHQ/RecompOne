@@ -65,6 +65,7 @@ public static class FunctionEmitter
 
         sb.AppendLine(noInline);
 
+        ctx.Flow = RegisterFlow.Analyze(instrs, ctx, FallsThrough(instrs));
         var text = EmitBody(func, ctx, dsIdx, ind, null);
 
         sb.AppendLine($"    public static void {name}(CpuContext c, IMemory m)");
@@ -97,6 +98,9 @@ public static class FunctionEmitter
             body.AppendLine(
                 $"        System.Console.WriteLine(\"{func.EmittedName} @ {func.OverlayName} @ 0x{func.Start:X8}\");");
 
+        var declare = Registers.Declare(ctx.Flow.Used, ctx.Flow.EntryLoads); //reg
+        if (declare.Length > 0) body.AppendLine($"{ind}{declare}");
+
         for (var i = 0; i < instrs.Length; i++)
         {
             if (dsIdx.Contains(i)) continue;
@@ -115,17 +119,21 @@ public static class FunctionEmitter
             if (instr.HasDelaySlot)
             {
                 delaySlot = i + 1 < instrs.Length ? instrs[i + 1] : null;
-                InstructionEmitter.EmitWithDelaySlot(code, instr, delaySlot, ctx, ind);
+                InstructionEmitter.EmitWithDelaySlot(code, i, instr, delaySlot, ctx, ind);
             }
             else
             {
-                var line = InstructionEmitter.EmitSingle(instr, ctx.Relocations, ctx.Precise);
+                var line = InstructionEmitter.WrapSystemCall(instr, InstructionEmitter.EmitSingle(instr, ctx.Relocations, ctx.Precise),
+                    ctx.Flow.BeforeInstr(i), ctx.Flow.AfterInstr(i));
                 if (!string.IsNullOrEmpty(line))
                     code.AppendLine(ctx.Trail(instr, $"{ind}{line}"));
             }
             
             body.Append(variant == null ? code.ToString() : variant.Rewrite(instr, delaySlot, code.ToString(), ctx, ind));
         }
+
+        var store = ctx.Flow.BeforeEnd();
+        if (store.Length > 0) body.AppendLine($"{ind}{store}");
 
         if (FallsThrough(instrs))
         {
