@@ -245,7 +245,8 @@ internal static class GlShaders
 
                                      if (texMode == 6) {
                                          vec2 win = vec2(uTexWindow.xy) + 1.0;
-                                         vec2 fuv = mod(vUV, win) + vec2(uTexWindow.zw);
+                                         vec2 side = vec2(dFdx(vUV.x) < 0.0 ? 0.9999 : 0.0001, dFdy(vUV.y) < 0.0 ? 0.9999 : 0.0001);
+                                         vec2 fuv = mod(vUV + side, win) + vec2(uTexWindow.zw);
                                          vec2 t = (fuv - uRepRect.xy) / uRepRect.zw;
                                          vec4 img = textureGrad(uRepTex, t, dFdx(vUV) / uRepRect.zw, dFdy(vUV) / uRepRect.zw);
                                          if (img.a < 0.5) { if (uSurface != 0) { FragColor = vec4(0.0); BlendColor = vec4(0.0, 0.0, 0.0, 1.0); return; } discard; }
@@ -516,7 +517,8 @@ internal static class GlShaders
                                             mask = uSetMask;
                                         } else {
                                             vec2 win = uTexWindow.xy + 1.0;
-                                            vec2 fuv = vec2(mod(vUV.x, win.x), mod(vUV.y, win.y)) + uTexWindow.zw;
+                                            vec2 side = vec2(dFdx(vUV.x) < 0.0 ? 0.9999 : 0.0001, dFdy(vUV.y) < 0.0 ? 0.9999 : 0.0001);
+                                            vec2 fuv = vec2(mod(vUV.x + side.x, win.x), mod(vUV.y + side.y, win.y)) + uTexWindow.zw;
 
 
                                             float rawU = dFdx(vUV.x) < 0.0 ? ceil(vUV.x - 0.0001) : floor(vUV.x + 0.0001);

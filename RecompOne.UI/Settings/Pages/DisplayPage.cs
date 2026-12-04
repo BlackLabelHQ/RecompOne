@@ -20,6 +20,15 @@ public static class DisplayPage
         if (SettingsWidgets.Toggle(DisplayOptions.Fullscreen, "settings.display.fullscreen"))
             HostWindow.SetFullscreen(DisplayOptions.Fullscreen);
 
+        var monitors = HostWindow.Monitors();
+        if (monitors.Count > 1)
+        {
+            var items = new List<(string, string)> { ("", Localization.T("settings.display.monitor_auto")) };
+            items.AddRange(monitors.Select(static m => (m, m)));
+            if (SettingsWidgets.Combo(DisplayOptions.Monitor, "settings.display.monitor", items, "settings.display.monitor_hint"))
+                HostWindow.ApplyMonitor();
+        }
+
         if (SettingsWidgets.Toggle(DisplayOptions.VSync, "settings.display.vsync", "settings.display.vsync_hint"))
             HostWindow.SetVSync(DisplayOptions.VSync);
     }

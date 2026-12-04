@@ -842,6 +842,7 @@ public sealed class GlCore : IGpuBackend
     {
         Flush();
         _vram.Fill(x, y, w, h, color15);
+        Assets.Textures.TextureSources.OnClear(x, y, w, h);
         foreach (var rt in _rts)
         {
             if (rt == null || !rt.Intersects(x, y, w, h)) continue;
@@ -927,6 +928,7 @@ public sealed class GlCore : IGpuBackend
         WritebackDirtyIntersecting(sx, sy, w, h);
         _vram.CopyRect(sx, sy, dx, dy, w, h);
         SyncRtsFromVram(dx, dy, w, h);
+        Assets.Textures.TextureSources.OnCopy(sx, sy, dx, dy, w, h);
     }
 
     public void WriteVram(int x, int y, int w, int h, ReadOnlySpan<ushort> px)
@@ -934,6 +936,7 @@ public sealed class GlCore : IGpuBackend
         Flush();
         _vram.WriteRect(x, y, w, h, px);
         SyncRtsFromVram(x, y, w, h);
+        Assets.Textures.TextureSources.OnUpload(x, y, w, h, px);
     }
 
     public void ReadVram(int x, int y, int w, int h, Span<ushort> px)

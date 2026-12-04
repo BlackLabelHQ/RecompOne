@@ -34,6 +34,8 @@ public static class ModHub
     public static string Repository { get; private set; } = "";
     public static string Branch { get; private set; } = "main";
     public static bool Configured => _hub != null;
+    public static string ExternalUrl { get; set; } = "";
+    public static bool Available => Configured || !string.IsNullOrWhiteSpace(ExternalUrl);
     public static string RepositoryUrl => _hub?.WebUrl ?? "";
     public static bool Loading => _refresh is { IsCompleted: false };
     public static string? Error { get; private set; }

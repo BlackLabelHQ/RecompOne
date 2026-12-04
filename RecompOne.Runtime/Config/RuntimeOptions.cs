@@ -29,6 +29,7 @@ public static class InterfaceOptions
 public static class DisplayOptions
 {
     public static readonly Option<bool> Fullscreen = Options.Bool("display.fullscreen");
+    public static readonly Option<string> Monitor = Options.String("display.monitor");
     public static readonly Option<bool> VSync = Options.Bool("display.vsync");
 
     public static readonly Option<int> RenderScale = Options.Int("display.render_scale", 4)

@@ -680,6 +680,21 @@
       "zh-CN": "全屏模式",
       "fr-FR": "Plein écran"
     },
+    "settings.display.monitor": {
+      "en": "Fullscreen monitor",
+      "pt-BR": "Monitor da tela cheia",
+      "es-419": "Monitor de pantalla completa"
+    },
+    "settings.display.monitor_auto": {
+      "en": "Automatic",
+      "pt-BR": "Automático",
+      "es-419": "Automático"
+    },
+    "settings.display.monitor_hint": {
+      "en": "Monitor used when the game goes fullscreen.",
+      "pt-BR": "Monitor usado quando o jogo entra em tela cheia.",
+      "es-419": "Monitor usado cuando el juego entra en pantalla completa."
+    },
     "settings.display.vsync": {
       "en": "VSync",
       "pt-BR": "VSync",

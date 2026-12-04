@@ -90,22 +90,60 @@ public static class TextureSources
         }
     }
 
-    internal static void OnUpload(ushort[] vram, int x, int y, int w, int h)
+    internal static void OnUpload(int x, int y, int w, int h, ReadOnlySpan<ushort> pixels)
     {
         if (!Active) return;
         lock (_gate)
         {
-            Forget(x, y, w, h);
-            var area = _areas.FirstOrDefault(a => x >= a.X && y >= a.Y && x + w <= a.X + a.W && y + h <= a.Y + a.H);
-            if (area == null) return;
-
-            var pixels = new ushort[w * h];
-            for (var row = 0; row < h; row++)
-                vram.AsSpan(((y + row) & 511) * 1024 + x, w).CopyTo(pixels.AsSpan(row * w, w));
-            _uploads.Add(new Upload { Area = area, Id = ++_nextId, X = x, Y = y, W = w, H = h, Pixels = pixels });
+            Record(x, y, w, h, pixels);
         }
     }
-
+    
+    internal static void OnCopy(int sx, int sy, int dx, int dy, int w, int h)
+    {
+        if (!Active) return;
+        lock (_gate)
+        {
+            var pixels = Gather(sx, sy, w, h);
+            if (pixels == null) Forget(dx, dy, w, h);
+            else Record(dx, dy, w, h, pixels);
+        }
+    }
+    
+    private static void Record(int x, int y, int w, int h, ReadOnlySpan<ushort> pixels)
+    {
+        if (pixels.Length < w * h) return;
+        pixels = pixels[..(w * h)];
+        
+        var same = _uploads.FindLast(u => u.X == x && u.Y == y && u.W == w && u.H == h);
+        if (same != null && pixels.SequenceEqual(same.Pixels)) return;
+        
+        Forget(x, y, w, h);
+        var area = _areas.FirstOrDefault(a => x >= a.X && y >= a.Y && x + w <= a.X + a.W && y + h <= a.Y + a.H);
+        if (area == null) return;
+        _uploads.Add(new Upload { Area = area, Id = ++_nextId, X = x, Y = y, W = w, H = h, Pixels = pixels.ToArray() });
+    }
+    
+    private static ushort[]? Gather(int x, int y, int w, int h)
+    {
+        var pixels = new ushort[w * h];
+        long covered = 0;
+        foreach (var u in _uploads)
+        {
+            var ix0 = Math.Max(u.X, x);
+            var iy0 = Math.Max(u.Y, y);
+            var ix1 = Math.Min(u.X + u.W, x + w);
+            var iy1 = Math.Min(u.Y + u.H, y + h);
+            if (ix1 <= ix0 || iy1 <= iy0) continue;
+            covered += (long)(ix1 - ix0) * (iy1 - iy0);
+            for (var row = iy0; row < iy1; row++)
+                u.Pixels.AsSpan((row - u.Y) * u.W + ix0 - u.X, ix1 - ix0)
+                    .CopyTo(pixels.AsSpan((row - y) * w + ix0 - x, ix1 - ix0));
+        }
+        
+        return covered >= (long)w * h ? pixels : null;
+    }
+    
     internal static void OnClear(int x, int y, int w, int h)
     {
         if (!Active) return;

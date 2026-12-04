@@ -124,7 +124,6 @@ public sealed partial class Gpu
             }
 
         Assets.Textures.VramTracker.MarkFill(x, y, w, h);
-        Assets.Textures.TextureSources.OnClear(x, y, w, h);
 
         if (HleOn) HleFill(x, y, w, h, color);
     }
@@ -147,10 +146,9 @@ public sealed partial class Gpu
             if (_setMask) px |= 0x8000;
             Vram[d] = px;
         }
-
-        Assets.Textures.VramTracker.MarkUpload(dx, dy, w, h);
-        Assets.Textures.TextureSources.OnUpload(Vram, dx, dy, w, h);
-
+        
+        Assets.Textures.VramTracker.MarkUpload(dx, dy, w, h);   
+        
         if (HleOn) HleCopy(sx, sy, dx, dy, w, h);
     }
 
@@ -188,7 +186,6 @@ public sealed partial class Gpu
         {
             _loadImage = false;
             Assets.Textures.VramTracker.MarkUpload(_loadX, _loadY, _loadW, _loadH);
-            Assets.Textures.TextureSources.OnUpload(Vram, _loadX, _loadY, _loadW, _loadH);
             HleLoadFlush();
         }
     }

@@ -26,7 +26,7 @@ public static class MainMenuBar
 
         MenuRegistry.Menu("menu.mods").After("menu.system")
             .Popup<ModsPopup>("menu.mods.manage")
-            .Popup<ModHubPopup>("menu.mods.hub").Enabled(static () => ModHub.Configured)
+            .Item("menu.mods.hub", OpenModHub).Enabled(static () => ModHub.Available)
             .Popup<AssetPacksPopup>("menu.mods.asset_packs");
 
         MenuRegistry.BarItem("menu.shaders", PopupManager.Open<ShadersPopup>).After("menu.mods");
@@ -102,6 +102,12 @@ public static class MainMenuBar
     {
         InterfaceLayout.Reset(PanelManager.Panels);
         MainDock.RequestLayout();
+    }
+
+    private static void OpenModHub()
+    {
+        if (!string.IsNullOrWhiteSpace(ModHub.ExternalUrl)) PackAuthoring.OpenExternal(ModHub.ExternalUrl);
+        else PopupManager.Open<ModHubPopup>();
     }
 
     private static void Fullscreen(bool fullscreen)

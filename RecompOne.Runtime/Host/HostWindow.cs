@@ -18,6 +18,7 @@ public static class HostWindow
     private static Hle.GlCore? _glBackend;
 
     private static bool _closed;
+    private static volatile bool _quitRequested;
 
     private static float _dpiScale = 1f;
 
@@ -29,6 +30,7 @@ public static class HostWindow
 
     private static unsafe float QueryDpiScale()
     {
+        var logical = LogicalPixelRatio();
         try
         {
             var glfw = Silk.NET.GLFW.Glfw.GetApi();
@@ -36,7 +38,7 @@ public static class HostWindow
             if (monitor != null)
             {
                 glfw.GetMonitorContentScale(monitor, out var xs, out var ys);
-                var s = MathF.Max(xs, ys);
+                var s = MathF.Max(xs, ys) / logical;
                 if (s >= 0.5f && s <= 8f) return s;
             }
         }
@@ -45,6 +47,11 @@ public static class HostWindow
             Console.WriteLine($"[Host] cant read scale: {e.Message}");
         }
 
+        return 1f;
+    }
+
+    private static float LogicalPixelRatio()
+    {
         try
         {
             var fb = _window!.FramebufferSize;
@@ -266,7 +273,7 @@ public static class HostWindow
             Console.WriteLine(e.Message);
         }
 
-        if (_window.IsClosing)
+        if (ShouldClose())
         {
             Runtime.Shutdown();
             Environment.Exit(0);
@@ -294,7 +301,7 @@ public static class HostWindow
             Console.WriteLine(e.Message);
         }
         
-        if (_window.IsClosing)
+        if (ShouldClose())
         {
             Runtime.Shutdown();
             Environment.Exit(0);
@@ -344,13 +351,21 @@ public static class HostWindow
         {
         }
 
-        if (_window.IsClosing)
+        if (ShouldClose())
         {
             Runtime.Shutdown();
             Environment.Exit(0);
         }
 
         _window.DoRender();
+    }
+
+    public static void RequestQuit() => _quitRequested = true;
+
+    private static bool ShouldClose()
+    {
+        if (_quitRequested && !_window!.IsClosing) _window.Close();
+        return _window!.IsClosing;
     }
 
     public static void Shutdown()
@@ -364,7 +379,63 @@ public static class HostWindow
     {
         if (_window == null) return;
         _window.WindowState = on ? WindowState.Fullscreen : WindowState.Normal;
-        if (on) SetAutoIconify(false);
+        if (!on) return;
+        SetAutoIconify(false);
+        ApplyMonitor();
+    }
+
+    public static IReadOnlyList<string> Monitors() => ListMonitors().ConvertAll(static m => m.Label);
+
+    private static unsafe List<(nint Handle, string Label)> ListMonitors()
+    {
+        var list = new List<(nint Handle, string Label)>();
+        try
+        {
+            var glfw = Silk.NET.GLFW.Glfw.GetApi();
+            var monitors = glfw.GetMonitors(out var count);
+            if (monitors == null) return list;
+            for (var i = 0; i < count; i++)
+            {
+                var name = glfw.GetMonitorName(monitors[i]);
+                if (string.IsNullOrWhiteSpace(name)) name = $"Monitor {i + 1}";
+                var label = name;
+                for (var n = 2; list.Exists(m => m.Label == label); n++) label = $"{name} ({n})";
+                list.Add(((nint)monitors[i], label));
+            }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"[Host] cant list monitors: {e.Message}");
+        }
+
+        return list;
+    }
+
+    public static unsafe void ApplyMonitor() //must test this better
+    {
+        if (_window == null || !DisplayOptions.Fullscreen) return;
+        var wanted = DisplayOptions.Monitor.Value;
+        if (string.IsNullOrEmpty(wanted)) return;
+        var monitors = ListMonitors();
+        if (monitors.Count < 2) return;
+        var target = monitors.Find(m => m.Label == wanted).Handle;
+        if (target == 0) return;
+
+        try
+        {
+            if (_window.Native?.Glfw is not { } handle) return;
+            var glfw = Silk.NET.GLFW.Glfw.GetApi();
+            var window = (Silk.NET.GLFW.WindowHandle*)handle;
+            var monitor = (Silk.NET.GLFW.Monitor*)target;
+            if (glfw.GetWindowMonitor(window) == monitor) return;
+            var mode = glfw.GetVideoMode(monitor);
+            if (mode == null) return;
+            glfw.SetWindowMonitor(window, monitor, 0, 0, mode->Width, mode->Height, mode->RefreshRate);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"[Host] cant move to monitor: {e.Message}");
+        }
     }
 
     private static unsafe void SetAutoIconify(bool on)
@@ -435,7 +506,7 @@ public static class HostWindow
             {
             }
 
-            if (_window!.IsClosing)
+            if (ShouldClose())
             {
                 closing = true;
                 return;
@@ -479,7 +550,11 @@ public static class HostWindow
         
         _dpiScale = QueryDpiScale();
         Console.WriteLine($"[Host] display scale: {_dpiScale:0.##}x");
-        if (DisplayOptions.Fullscreen) SetAutoIconify(false);
+        if (DisplayOptions.Fullscreen)
+        {
+            SetAutoIconify(false);
+            ApplyMonitor();
+        }
         
         Cdrom.DiscFs.MissingDisc = PickDisc;
         Context = new HostContext(_gl, _window, input);
